@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EcoThread | Recycled Fashion for Change</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="#" class="logo">
+                <span class="logo-icon">♻</span>
+                <span class="logo-text">EcoThread</span>
+            </a>
+            <ul class="nav-links">
+                <li><a href="#home">Home</a></li>
+                <li><a href="#about">About</a></li>
+                <li><a href="#donate">Donate</a></li>
+                <li><a href="#products">Products</a></li>
+                <li><a href="#impact">Impact</a></li>
+                <li><a href="#contact">Contact</a></li>
+                <li id="navSellerLink" style="display:none;"><a href="#sellerDashboard">Sell</a></li>
+            </ul>
+            <div class="nav-actions">
+                <span class="nav-user" id="navUser" style="display:none;"></span>
+                <button class="nav-icon-btn" id="openNotifications" style="display:none;">
+                    <span>🔔</span>
+                    <span class="nav-badge" id="notificationCount" style="display:none;">0</span>
+                </button>
+                <button class="btn btn-secondary nav-auth" id="openAuth">Login</button>
+            </div>
+            <button class="nav-toggle" aria-label="Toggle menu">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+    </nav>
+
+    <section id="home" class="hero">
+        <div class="hero-bg-pattern"></div>
+        <div class="hero-content">
+            <span class="hero-tag">Sustainable Fashion Movement</span>
+            <h1 class="hero-title">
+                Transform <span class="highlight">Waste</span> Into <span class="highlight">Wonder</span>
+            </h1>
+            <p class="hero-subtitle">
+                Join our community initiative to recycle waste clothes into beautiful, 
+                affordable bags, wallets & accessories. Every thread tells a story of change.
+            </p>
+            <div class="hero-cta">
+                <a href="#donate" class="btn btn-primary">Donate Clothes</a>
+                <a href="#products" class="btn btn-secondary">Shop Products</a>
+            </div>
+            <div class="hero-stats">
+                <div class="stat">
+                    <span class="stat-number" data-count="2500">0</span>
+                    <span class="stat-label">Clothes Collected</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-number" data-count="850">0</span>
+                    <span class="stat-label">Products Created</span>
+                </div>
+                <div class="stat">
+                    <span class="stat-number" data-count="1200">0</span>
+                    <span class="stat-label">Happy Customers</span>
+                </div>
+            </div>
+        </div>
+        <div class="hero-visual">
+            <div class="floating-card card-1">
+                <span class="card-emoji">👜</span>
+                <span class="card-text">Tote Bags</span>
+            </div>
+            <div class="floating-card card-2">
+                <span class="card-emoji">👛</span>
+                <span class="card-text">Wallets</span>
+            </div>
+            <div class="floating-card card-3">
+                <span class="card-emoji">🎒</span>
+                <span class="card-text">Backpacks</span>
+            </div>
+            <div class="hero-circle"></div>
+        </div>
+    </section>
+
+    <section id="sellerDashboard" class="donate" style="display:none; padding-top: 0;">
+        <div class="donate-bg"></div>
+        <div class="container">
+            <div class="donate-wrapper">
+                <div class="donate-info">
+                    <span class="section-tag">Seller Panel</span>
+                    <h2 class="section-title">Add New Product</h2>
+                    <p class="donate-description">
+                        Upload your recycled creations with photos, pricing, and cloth details. 
+                        These products will appear instantly in the shop for customers.
+                    </p>
+                    <ul class="donate-benefits">
+                        <li class="benefit">
+                            <span class="benefit-icon">✓</span>
+                            <span>Upload original product images</span>
+                        </li>
+                        <li class="benefit">
+                            <span class="benefit-icon">✓</span>
+                            <span>Add discounts and final pricing</span>
+                        </li>
+                        <li class="benefit">
+                            <span class="benefit-icon">✓</span>
+                            <span>Describe cloth quality and story</span>
+                        </li>
+                    </ul>
+                </div>
+                <div class="donate-form-container">
+                    <form class="donate-form" id="sellerProductForm" enctype="multipart/form-data">
+                        <h3>Product Details</h3>
+                        <div class="form-group">
+                            <label for="productName">Product Name</label>
+                            <input type="text" id="productName" name="name" required placeholder="e.g. Denim Patchwork Tote">
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="productCategory">Category</label>
+                                <select id="productCategory" name="category" required>
+                                    <option value="">Select category</option>
+                                    <option value="bags">Tote Bag</option>
+                                    <option value="wallets">Wallet / Card Holder</option>
+                                    <option value="accessories">Accessories</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="productPrice">Price (₹)</label>
+                                <input type="number" id="productPrice" name="price" required min="1" step="1" placeholder="e.g. 249">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="productDiscount">Discount (%)</label>
+                                <input type="number" id="productDiscount" name="discountPercent" min="0" max="90" step="1" placeholder="e.g. 10">
+                            </div>
+                            <div class="form-group">
+                                <label for="productQuality">Cloth Quality</label>
+                                <input type="text" id="productQuality" name="quality" placeholder="e.g. Recycled denim, double-stitched">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="productDescription">Short Description</label>
+                            <textarea id="productDescription" name="description" rows="2" placeholder="One-line highlight of the product"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label for="productDetails">More Details (optional)</label>
+                            <textarea id="productDetails" name="details" rows="3" placeholder="Size, lining, pockets, care instructions, and the story behind the cloth"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label for="productImage">Product Image</label>
+                            <input type="file" id="productImage" name="image" accept="image/*" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-full">
+                            <span>Add Product</span>
+                            <span class="btn-arrow">+</span>
+                        </button>
+                        <p id="sellerProductMessage" style="margin-top:0.75rem;font-size:0.9rem;"></p>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="about" class="about">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">Our Mission</span>
+                <h2 class="section-title">Stitching Sustainability Into Every Product</h2>
+            </div>
+            <div class="about-grid">
+                <div class="about-card" style="--delay: 0.1s">
+                    <div class="about-icon">🌱</div>
+                    <h3>Collect</h3>
+                    <p>We gather waste clothes from households across our locality, giving old textiles a new purpose.</p>
+                </div>
+                <div class="about-card" style="--delay: 0.2s">
+                    <div class="about-icon">✂️</div>
+                    <h3>Recycle</h3>
+                    <p>Skilled artisans transform collected fabrics into stylish bags, wallets, and accessories.</p>
+                </div>
+                <div class="about-card" style="--delay: 0.3s">
+                    <div class="about-icon">🛍️</div>
+                    <h3>Distribute</h3>
+                    <p>We sell recycled products at affordable prices, making sustainable fashion accessible to all.</p>
+                </div>
+                <div class="about-card" style="--delay: 0.4s">
+                    <div class="about-icon">💚</div>
+                    <h3>Impact</h3>
+                    <p>Every purchase supports local communities and reduces textile waste in landfills.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="donate" class="donate">
+        <div class="donate-bg"></div>
+        <div class="container">
+            <div class="donate-wrapper">
+                <div class="donate-info">
+                    <span class="section-tag">Make A Difference</span>
+                    <h2 class="section-title">Donate Your Unused Clothes</h2>
+                    <p class="donate-description">
+                        Have clothes gathering dust in your wardrobe? Give them a second life! 
+                        Your donations help us create sustainable products while reducing environmental impact.
+                    </p>
+                    <div class="donate-benefits">
+                        <div class="benefit">
+                            <span class="benefit-icon">✓</span>
+                            <span>Free doorstep pickup</span>
+                        </div>
+                        <div class="benefit">
+                            <span class="benefit-icon">✓</span>
+                            <span>Tax benefits available</span>
+                        </div>
+                        <div class="benefit">
+                            <span class="benefit-icon">✓</span>
+                            <span>Donation certificate provided</span>
+                        </div>
+                        <div class="benefit">
+                            <span class="benefit-icon">✓</span>
+                            <span>Track your cloth's journey</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="donate-form-container">
+                    <form class="donate-form" id="donateForm">
+                        <h3>Schedule a Pickup</h3>
+                        <div class="form-group">
+                            <label for="name">Full Name</label>
+                            <input type="text" id="name" name="name" required placeholder="Enter your name">
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="phone">Phone Number</label>
+                                <input type="tel" id="phone" name="phone" required placeholder="Your phone">
+                            </div>
+                            <div class="form-group">
+                                <label for="email">Email</label>
+                                <input type="email" id="email" name="email" required placeholder="Your email">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="address">Pickup Address</label>
+                            <textarea id="address" name="address" rows="3" required placeholder="Enter complete address"></textarea>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="clothType">Type of Clothes</label>
+                                <select id="clothType" name="clothType" required>
+                                    <option value="">Select type</option>
+                                    <option value="cotton">Cotton</option>
+                                    <option value="denim">Denim</option>
+                                    <option value="silk">Silk</option>
+                                    <option value="wool">Wool</option>
+                                    <option value="mixed">Mixed Fabrics</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="quantity">Approximate Quantity</label>
+                                <select id="quantity" name="quantity" required>
+                                    <option value="">Select quantity</option>
+                                    <option value="1-5">1-5 pieces</option>
+                                    <option value="6-10">6-10 pieces</option>
+                                    <option value="11-20">11-20 pieces</option>
+                                    <option value="20+">20+ pieces</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="pickupDate">Preferred Pickup Date</label>
+                            <input type="date" id="pickupDate" name="pickupDate" required>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-full">
+                            <span>Schedule Pickup</span>
+                            <span class="btn-arrow">→</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="products" class="products">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">Shop Sustainable</span>
+                <h2 class="section-title">Handcrafted With Love & Purpose</h2>
+                <p class="section-subtitle">Each product is unique, made from recycled fabrics with care and creativity</p>
+            </div>
+            
+            <div class="product-filters">
+                <button class="filter-btn active" data-filter="all">All Products</button>
+                <button class="filter-btn" data-filter="bags">Tote Bags</button>
+                <button class="filter-btn" data-filter="wallets">Wallets</button>
+                <button class="filter-btn" data-filter="accessories">Accessories</button>
+            </div>
+
+            <div class="products-grid">
+                <!-- Products will be loaded dynamically from the backend -->
+            </div>
+
+            <div class="products-cta">
+                <a href="#" class="btn btn-secondary">View All Products →</a>
+            </div>
+        </div>
+    </section>
+
+    <section id="impact" class="impact">
+        <div class="container">
+            <div class="section-header light">
+                <span class="section-tag">Our Impact</span>
+                <h2 class="section-title">Together We're Making A Difference</h2>
+            </div>
+            <div class="impact-grid">
+                <div class="impact-card">
+                    <div class="impact-number">500<span>kg</span></div>
+                    <div class="impact-label">Textile Waste Saved</div>
+                    <div class="impact-bar"><div class="impact-fill" style="--fill: 75%"></div></div>
+                </div>
+                <div class="impact-card">
+                    <div class="impact-number">120<span>+</span></div>
+                    <div class="impact-label">Local Artisans Employed</div>
+                    <div class="impact-bar"><div class="impact-fill" style="--fill: 60%"></div></div>
+                </div>
+                <div class="impact-card">
+                    <div class="impact-number">50<span>%</span></div>
+                    <div class="impact-label">Carbon Footprint Reduced</div>
+                    <div class="impact-bar"><div class="impact-fill" style="--fill: 50%"></div></div>
+                </div>
+                <div class="impact-card">
+                    <div class="impact-number">15<span>+</span></div>
+                    <div class="impact-label">Communities Served</div>
+                    <div class="impact-bar"><div class="impact-fill" style="--fill: 85%"></div></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="testimonials">
+        <div class="container">
+            <div class="section-header">
+                <span class="section-tag">What People Say</span>
+                <h2 class="section-title">Stories From Our Community</h2>
+            </div>
+            <div class="testimonials-slider">
+                <div class="testimonial-card">
+                    <div class="testimonial-content">
+                        <p>"I donated my old sarees and was amazed to see them transformed into beautiful bags! This initiative is truly inspiring."</p>
+                    </div>
+                    <div class="testimonial-author">
+                        <div class="author-avatar">P</div>
+                        <div class="author-info">
+                            <strong>Priya Sharma</strong>
+                            <span>Donor</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="testimonial-card">
+                    <div class="testimonial-content">
+                        <p>"The quality of these recycled products is amazing! I bought a tote bag and get compliments everywhere I go."</p>
+                    </div>
+                    <div class="testimonial-author">
+                        <div class="author-avatar">R</div>
+                        <div class="author-info">
+                            <strong>Rahul Menon</strong>
+                            <span>Customer</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="testimonial-card">
+                    <div class="testimonial-content">
+                        <p>"Affordable, sustainable, and beautiful - this project proves that eco-friendly fashion doesn't have to be expensive!"</p>
+                    </div>
+                    <div class="testimonial-author">
+                        <div class="author-avatar">A</div>
+                        <div class="author-info">
+                            <strong>Anita Reddy</strong>
+                            <span>Regular Customer</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="contact" class="contact">
+        <div class="container">
+            <div class="contact-wrapper">
+                <div class="contact-info">
+                    <span class="section-tag">Get In Touch</span>
+                    <h2 class="section-title">Let's Connect</h2>
+                    <p>Have questions about donating or want to learn more about our products? We'd love to hear from you!</p>
+                    
+                    <div class="contact-details">
+                        <div class="contact-item">
+                            <span class="contact-icon">📍</span>
+                            <div>
+                                <strong>Visit Us</strong>
+                                <p>123 Green Street, Sustainable City</p>
+                            </div>
+                        </div>
+                        <div class="contact-item">
+                            <span class="contact-icon">📧</span>
+                            <div>
+                                <strong>Email Us</strong>
+                                <p>hello@ecothread.org</p>
+                            </div>
+                        </div>
+                        <div class="contact-item">
+                            <span class="contact-icon">📞</span>
+                            <div>
+                                <strong>Call Us</strong>
+                                <p>+91 98765 43210</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="social-links">
+                        <a href="#" class="social-link">Instagram</a>
+                        <a href="#" class="social-link">Facebook</a>
+                        <a href="#" class="social-link">Twitter</a>
+                    </div>
+                </div>
+                <form class="contact-form" id="contactForm">
+                    <div class="form-group">
+                        <label for="contactName">Your Name</label>
+                        <input type="text" id="contactName" required placeholder="Enter your name">
+                    </div>
+                    <div class="form-group">
+                        <label for="contactEmail">Your Email</label>
+                        <input type="email" id="contactEmail" required placeholder="Enter your email">
+                    </div>
+                    <div class="form-group">
+                        <label for="subject">Subject</label>
+                        <input type="text" id="subject" required placeholder="What's this about?">
+                    </div>
+                    <div class="form-group">
+                        <label for="message">Message</label>
+                        <textarea id="message" rows="4" required placeholder="Your message..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-full">Send Message</button>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-grid">
+                <div class="footer-brand">
+                    <a href="#" class="logo">
+                        <span class="logo-icon">♻</span>
+                        <span class="logo-text">EcoThread</span>
+                    </a>
+                    <p>Transforming waste clothes into sustainable fashion, one stitch at a time.</p>
+                </div>
+                <div class="footer-links">
+                    <h4>Quick Links</h4>
+                    <ul>
+                        <li><a href="#about">About Us</a></li>
+                        <li><a href="#donate">Donate Clothes</a></li>
+                        <li><a href="#products">Shop Products</a></li>
+                        <li><a href="#impact">Our Impact</a></li>
+                    </ul>
+                </div>
+                <div class="footer-links">
+                    <h4>Support</h4>
+                    <ul>
+                        <li><a href="#">FAQs</a></li>
+                        <li><a href="#">Shipping Info</a></li>
+                        <li><a href="#">Return Policy</a></li>
+                        <li><a href="#">Track Order</a></li>
+                    </ul>
+                </div>
+                <div class="footer-newsletter">
+                    <h4>Stay Updated</h4>
+                    <p>Subscribe to get updates on new products and initiatives.</p>
+                    <form class="newsletter-form">
+                        <input type="email" placeholder="Your email" required>
+                        <button type="submit">→</button>
+                    </form>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>© 2024 EcoThread. Made with 💚 for a sustainable future.</p>
+            </div>
+        </div>
+    </footer>
+
+    <div class="cart-sidebar" id="cartSidebar">
+        <div class="cart-header">
+            <h3>Your Cart</h3>
+            <button class="cart-close" id="cartClose">×</button>
+        </div>
+        <div class="cart-items" id="cartItems">
+            <div class="cart-empty">
+                <span>🛒</span>
+                <p>Your cart is empty</p>
+            </div>
+        </div>
+        <div class="cart-footer">
+            <div class="cart-total">
+                <span>Total:</span>
+                <span id="cartTotal">₹0</span>
+            </div>
+            <div class="form-group" style="margin:0.75rem 0;">
+                <label style="font-size:0.85rem;color:#6b6b65;display:block;margin-bottom:0.25rem;">Payment method</label>
+                <p style="font-size:0.9rem;color:#1a1a18;margin:0;">Cash on Delivery only</p>
+            </div>
+            <button class="btn btn-primary btn-full" id="checkoutButton">Checkout</button>
+        </div>
+    </div>
+    <div class="cart-overlay" id="cartOverlay"></div>
+
+    <button class="floating-cart" id="floatingCart">
+        <span class="cart-icon">🛒</span>
+        <span class="cart-count" id="cartCount">0</span>
+    </button>
+
+    <div class="modal" id="successModal">
+        <div class="modal-content">
+            <div class="modal-icon">✓</div>
+            <h3>Thank You!</h3>
+            <p id="modalMessage">Your request has been submitted successfully.</p>
+            <button class="btn btn-primary" onclick="closeModal()">Close</button>
+        </div>
+    </div>
+
+    <div class="modal" id="authModal">
+        <div class="modal-content auth-modal">
+            <button class="modal-close" id="authClose">×</button>
+            <h3 id="authTitle">Login</h3>
+            <form id="authForm">
+                <div class="form-group">
+                    <label for="authRole">I am a</label>
+                    <select id="authRole">
+                        <option value="customer">Customer</option>
+                        <option value="seller">Seller</option>
+                    </select>
+                </div>
+                <div class="form-group" id="authNameGroup" style="display:none;">
+                    <label for="authName">Full Name</label>
+                    <input type="text" id="authName" placeholder="Enter your name">
+                </div>
+                <div class="form-group">
+                    <label for="authEmail">Email</label>
+                    <input type="email" id="authEmail" required placeholder="Enter your email">
+                </div>
+                <div class="form-group">
+                    <label for="authPassword">Password</label>
+                    <input type="password" id="authPassword" required placeholder="Enter your password">
+                </div>
+                <button type="submit" class="btn btn-primary btn-full" id="authSubmitBtn">Login</button>
+                <p class="auth-toggle-text">
+                    <span id="authToggleMessage">New here?</span>
+                    <button type="button" id="authToggleMode" class="link-button">Create an account</button>
+                </p>
+                <p class="auth-error" id="authError" style="display:none;"></p>
+            </form>
+        </div>
+    </div>
+
+    <div class="cart-sidebar" id="notificationsSidebar">
+        <div class="cart-header">
+            <h3>Seller Notifications</h3>
+            <button class="cart-close" id="notificationsClose">×</button>
+        </div>
+        <div class="cart-items" id="notificationsList">
+            <div class="cart-empty">
+                <span>🔔</span>
+                <p>No notifications yet</p>
+            </div>
+        </div>
+        <div class="cart-footer">
+            <button class="btn btn-secondary btn-full" id="notificationsMarkRead">Mark all as read</button>
+        </div>
+    </div>
+    <div class="cart-overlay" id="notificationsOverlay"></div>
+
+    <script src="js/main.js"></script>
+</body>
+</html>
+
