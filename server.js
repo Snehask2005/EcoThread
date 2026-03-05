@@ -8,6 +8,7 @@ const bcrypt = require('bcryptjs');
 const multer = require('multer');
 const sqlite3 = require('sqlite3').verbose();
 const Razorpay = require('razorpay');
+const nodemailer = require('nodemailer');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -18,6 +19,28 @@ const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || '';
 const razorpayEnabled = !!RAZORPAY_KEY_ID && !!RAZORPAY_KEY_SECRET;
 const razorpay = razorpayEnabled
   ? new Razorpay({ key_id: RAZORPAY_KEY_ID, key_secret: RAZORPAY_KEY_SECRET })
+  : null;
+
+const EMAIL_HOST = process.env.EMAIL_HOST || '';
+const EMAIL_PORT = process.env.EMAIL_PORT
+  ? parseInt(process.env.EMAIL_PORT, 10)
+  : 587;
+const EMAIL_USER = process.env.EMAIL_USER || '';
+const EMAIL_PASS = process.env.EMAIL_PASS || '';
+const EMAIL_FROM = process.env.EMAIL_FROM || EMAIL_USER || '';
+
+const emailEnabled = !!(EMAIL_HOST && EMAIL_USER && EMAIL_PASS && EMAIL_FROM);
+
+const mailTransporter = emailEnabled
+  ? nodemailer.createTransport({
+      host: EMAIL_HOST,
+      port: EMAIL_PORT,
+      secure: EMAIL_PORT === 465,
+      auth: {
+        user: EMAIL_USER,
+        pass: EMAIL_PASS
+      }
+    })
   : null;
 
 // ---- Middleware ----
@@ -34,7 +57,7 @@ const dbFile = path.join(__dirname, 'data.db');
 const db = new sqlite3.Database(dbFile);
 
 db.serialize(() => {
-  // Users: customers and sellers
+  // Users: customers and admins (internally still stored as 'customer' / 'seller')
   db.run(`
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -59,6 +82,7 @@ db.serialize(() => {
       discount_percent INTEGER NOT NULL DEFAULT 0,
       quality TEXT,
       details TEXT,
+      times_sold INTEGER NOT NULL DEFAULT 0,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY (seller_id) REFERENCES users(id)
     )
@@ -70,6 +94,22 @@ db.serialize(() => {
   );
   db.run('ALTER TABLE products ADD COLUMN quality TEXT', () => {});
   db.run('ALTER TABLE products ADD COLUMN details TEXT', () => {});
+  db.run(
+    'ALTER TABLE products ADD COLUMN times_sold INTEGER NOT NULL DEFAULT 0',
+    () => {}
+  );
+
+  // Additional images for each product
+  db.run(`
+    CREATE TABLE IF NOT EXISTS product_images (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      product_id INTEGER NOT NULL,
+      image_url TEXT NOT NULL,
+      is_primary INTEGER NOT NULL DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (product_id) REFERENCES products(id)
+    )
+  `);
 
   // Wishlist
   db.run(`
@@ -147,6 +187,39 @@ db.serialize(() => {
       FOREIGN KEY (product_id) REFERENCES products(id),
       FOREIGN KEY (customer_id) REFERENCES users(id),
       FOREIGN KEY (order_id) REFERENCES orders(id)
+    )
+  `);
+
+  // Product reviews
+  db.run(`
+    CREATE TABLE IF NOT EXISTS reviews (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      product_id INTEGER NOT NULL,
+      customer_id INTEGER NOT NULL,
+      rating INTEGER NOT NULL,
+      comment TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(product_id, customer_id),
+      FOREIGN KEY (product_id) REFERENCES products(id),
+      FOREIGN KEY (customer_id) REFERENCES users(id)
+    )
+  `);
+
+  // Donations
+  db.run(`
+    CREATE TABLE IF NOT EXISTS donations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      address TEXT NOT NULL,
+      cloth_type TEXT,
+      quantity TEXT,
+      pickup_date TEXT,
+      status TEXT NOT NULL DEFAULT 'received',
+      eta_days INTEGER NOT NULL DEFAULT 3,
+      collector_location TEXT DEFAULT 'EcoThread Collection Center',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `);
 });
@@ -340,6 +413,15 @@ app.post(
               0
             );
 
+            // Increment times_sold for each product
+            const incStmt = db.prepare(
+              'UPDATE products SET times_sold = times_sold + ? WHERE id = ?'
+            );
+            for (const item of items) {
+              incStmt.run(item.quantity, item.product_id);
+            }
+            incStmt.finalize();
+
             // Seller notifications for paid order
             const sellerMap = new Map();
             for (const item of items) {
@@ -466,11 +548,120 @@ app.post('/api/auth/login', (req, res) => {
   });
 });
 
+// ---- Donation Routes ----
+app.post('/api/donations', (req, res) => {
+  const {
+    name,
+    phone,
+    email,
+    address,
+    clothType,
+    quantity,
+    pickupDate
+  } = req.body;
+
+  if (!name || !phone || !email || !address || !pickupDate) {
+    return res.status(400).json({ error: 'Missing required fields' });
+  }
+
+  const etaDays = 3;
+  const collectorLocation = 'EcoThread Collection Center';
+
+  const stmt = db.prepare(
+    `INSERT INTO donations
+      (name, email, phone, address, cloth_type, quantity, pickup_date, status, eta_days, collector_location)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+  stmt.run(
+    name,
+    email,
+    phone,
+    address,
+    clothType || '',
+    quantity || '',
+    pickupDate,
+    'received',
+    etaDays,
+    collectorLocation,
+    function (err) {
+      if (err) {
+        return res.status(500).json({ error: 'Failed to save donation request' });
+      }
+
+      const donationId = this.lastID;
+
+      // Send email if configured (fire and forget)
+      if (emailEnabled && mailTransporter) {
+        const mailOptions = {
+          from: EMAIL_FROM,
+          to: email,
+          subject: 'EcoThread - Donation Request Received',
+          text: `Hi ${name},
+
+Thank you for your kind donation request to EcoThread.
+
+Donation ID: ${donationId}
+Pickup date: ${pickupDate}
+Status: Donation request received
+
+Our collection partner from ${collectorLocation} will reach your address within approximately ${etaDays} days.
+
+With gratitude,
+EcoThread Team`
+        };
+        mailTransporter.sendMail(mailOptions, () => {});
+      }
+
+      res.status(201).json({
+        success: true,
+        donationId,
+        tracker: {
+          status: 'received',
+          etaDays,
+          collectorLocation,
+          pickupDate
+        }
+      });
+    }
+  );
+});
+
+// ---- Stats ----
+app.get('/api/stats', (req, res) => {
+  const stats = {
+    donationsCount: 0,
+    productsCount: 0,
+    customersCount: 0
+  };
+
+  db.get('SELECT COUNT(*) as c FROM donations', [], (err, row) => {
+    stats.donationsCount = !err && row ? row.c : 0;
+    db.get('SELECT COUNT(*) as c FROM products', [], (err2, row2) => {
+      stats.productsCount = !err2 && row2 ? row2.c : 0;
+      db.get(
+        'SELECT COUNT(DISTINCT customer_id) as c FROM orders',
+        [],
+        (err3, row3) => {
+          stats.customersCount = !err3 && row3 ? row3.c : 0;
+          res.json(stats);
+        }
+      );
+    });
+  });
+});
+
 // ---- Product Routes ----
-// Public: list products
+// Public: list products with all images
 app.get('/api/products', (req, res) => {
   db.all(
-    'SELECT p.*, u.name as seller_name FROM products p JOIN users u ON p.seller_id = u.id ORDER BY p.created_at DESC',
+    `SELECT p.*,
+            u.name as seller_name,
+            GROUP_CONCAT(pi.image_url, '|') as all_images
+     FROM products p
+     JOIN users u ON p.seller_id = u.id
+     LEFT JOIN product_images pi ON pi.product_id = p.id
+     GROUP BY p.id
+     ORDER BY p.created_at DESC`,
     [],
     (err, rows) => {
       if (err) return res.status(500).json({ error: 'Failed to fetch products' });
@@ -479,11 +670,18 @@ app.get('/api/products', (req, res) => {
   );
 });
 
-// Public: get single product
+// Public: get single product with all images
 app.get('/api/products/:id', (req, res) => {
   const id = req.params.id;
   db.get(
-    'SELECT p.*, u.name as seller_name FROM products p JOIN users u ON p.seller_id = u.id WHERE p.id = ?',
+    `SELECT p.*,
+            u.name as seller_name,
+            GROUP_CONCAT(pi.image_url, '|') as all_images
+     FROM products p
+     JOIN users u ON p.seller_id = u.id
+     LEFT JOIN product_images pi ON pi.product_id = p.id
+     WHERE p.id = ?
+     GROUP BY p.id`,
     [id],
     (err, row) => {
       if (err) return res.status(500).json({ error: 'Failed to fetch product' });
@@ -493,12 +691,12 @@ app.get('/api/products/:id', (req, res) => {
   );
 });
 
-// Seller: create product with image upload
+// Admin: create product with image upload (role stored as 'seller')
 app.post(
   '/api/products',
   authRequired,
   requireRole('seller'),
-  upload.single('image'),
+  upload.array('images', 5),
   (req, res) => {
     const { name, description, category, price, discountPercent, quality, details } = req.body;
     if (!name || !price) {
@@ -514,7 +712,9 @@ app.post(
     const safeDiscount =
       Number.isNaN(discount) || discount < 0 ? 0 : discount > 90 ? 90 : discount;
 
-    const imageUrl = req.file ? `/uploads/${req.file.filename}` : null;
+    const files = Array.isArray(req.files) ? req.files : [];
+    const primaryFile = files[0] || null;
+    const imageUrl = primaryFile ? `/uploads/${primaryFile.filename}` : null;
 
     const stmt = db.prepare(
       'INSERT INTO products (seller_id, name, description, category, price, image_url, discount_percent, quality, details) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
@@ -533,7 +733,23 @@ app.post(
         if (err) {
           return res.status(500).json({ error: 'Failed to create product' });
         }
-        db.get('SELECT * FROM products WHERE id = ?', [this.lastID], (err2, row) => {
+        const productId = this.lastID;
+
+        if (files.length > 0) {
+          const imgStmt = db.prepare(
+            'INSERT INTO product_images (product_id, image_url, is_primary) VALUES (?, ?, ?)'
+          );
+          files.forEach((file, index) => {
+            imgStmt.run(
+              productId,
+              `/uploads/${file.filename}`,
+              index === 0 ? 1 : 0
+            );
+          });
+          imgStmt.finalize();
+        }
+
+        db.get('SELECT * FROM products WHERE id = ?', [productId], (err2, row) => {
           if (err2) {
             return res.status(500).json({ error: 'Product created but fetch failed' });
           }
@@ -705,7 +921,11 @@ app.delete(
 // ---- Checkout (Customer) ----
 app.post('/api/checkout', authRequired, requireRole('customer'), (req, res) => {
   const { paymentMethod } = req.body;
-  const selectedMethod = paymentMethod === 'cod' || !paymentMethod ? 'cod' : 'cod';
+  const allowedMethods = ['cod', 'upi'];
+  const selectedMethod = allowedMethods.includes(paymentMethod) ? paymentMethod : null;
+  if (!selectedMethod) {
+    return res.status(400).json({ error: 'Invalid payment method' });
+  }
   const paymentStatus = 'pending';
 
   db.all(
@@ -724,6 +944,15 @@ app.post('/api/checkout', authRequired, requireRole('customer'), (req, res) => {
         (sum, item) => sum + item.price * item.quantity,
         0
       );
+
+      // Increment times_sold for each product
+      const incStmt = db.prepare(
+        'UPDATE products SET times_sold = times_sold + ? WHERE id = ?'
+      );
+      for (const item of items) {
+        incStmt.run(item.quantity, item.product_id);
+      }
+      incStmt.finalize();
 
       db.run(
         'INSERT INTO orders (customer_id, total_amount, status, payment_method, payment_status) VALUES (?, ?, ?, ?, ?)',
@@ -796,6 +1025,81 @@ app.post('/api/checkout', authRequired, requireRole('customer'), (req, res) => {
     }
   );
 });
+
+// ---- Reviews ----
+// Get reviews for a product
+app.get('/api/products/:id/reviews', (req, res) => {
+  const productId = parseInt(req.params.id, 10);
+  if (Number.isNaN(productId)) {
+    return res.status(400).json({ error: 'Invalid product id' });
+  }
+
+  db.all(
+    `SELECT r.id,
+            r.rating,
+            r.comment,
+            r.created_at,
+            u.name as customer_name
+     FROM reviews r
+     JOIN users u ON r.customer_id = u.id
+     WHERE r.product_id = ?
+     ORDER BY r.created_at DESC`,
+    [productId],
+    (err, rows) => {
+      if (err) {
+        return res.status(500).json({ error: 'Failed to fetch reviews' });
+      }
+      const count = rows.length;
+      const avgRating =
+        count === 0
+          ? 0
+          : rows.reduce((sum, r) => sum + r.rating, 0) / count;
+      res.json({ reviews: rows, averageRating: avgRating, count });
+    }
+  );
+});
+
+// Add / update review for a product
+app.post(
+  '/api/products/:id/reviews',
+  authRequired,
+  requireRole('customer'),
+  (req, res) => {
+    const productId = parseInt(req.params.id, 10);
+    const { rating, comment } = req.body;
+
+    if (Number.isNaN(productId)) {
+      return res.status(400).json({ error: 'Invalid product id' });
+    }
+    const numericRating = parseInt(rating, 10);
+    if (
+      Number.isNaN(numericRating) ||
+      numericRating < 1 ||
+      numericRating > 5
+    ) {
+      return res.status(400).json({ error: 'Rating must be between 1 and 5' });
+    }
+
+    const stmt = db.prepare(
+      `INSERT INTO reviews (product_id, customer_id, rating, comment)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(product_id, customer_id)
+       DO UPDATE SET rating = excluded.rating, comment = excluded.comment`
+    );
+    stmt.run(
+      productId,
+      req.user.id,
+      numericRating,
+      comment || '',
+      function (err) {
+        if (err) {
+          return res.status(500).json({ error: 'Failed to save review' });
+        }
+        res.json({ success: true });
+      }
+    );
+  }
+);
 
 // ---- Basic health check ----
 app.get('/api/health', (req, res) => {

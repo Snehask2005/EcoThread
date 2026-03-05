@@ -24,7 +24,7 @@
                 <li><a href="#products">Products</a></li>
                 <li><a href="#impact">Impact</a></li>
                 <li><a href="#contact">Contact</a></li>
-                <li id="navSellerLink" style="display:none;"><a href="#sellerDashboard">Sell</a></li>
+                <li id="navSellerLink" style="display:none;"><a href="#sellerDashboard">Admin</a></li>
             </ul>
             <div class="nav-actions">
                 <span class="nav-user" id="navUser" style="display:none;"></span>
@@ -59,16 +59,16 @@
             </div>
             <div class="hero-stats">
                 <div class="stat">
-                    <span class="stat-number" data-count="2500">0</span>
-                    <span class="stat-label">Clothes Collected</span>
+                    <span id="statDonations" class="stat-number" data-count="0">0</span>
+                    <span class="stat-label">Donations Received</span>
                 </div>
                 <div class="stat">
-                    <span class="stat-number" data-count="850">0</span>
-                    <span class="stat-label">Products Created</span>
+                    <span id="statProducts" class="stat-number" data-count="0">0</span>
+                    <span class="stat-label">Products Listed</span>
                 </div>
                 <div class="stat">
-                    <span class="stat-number" data-count="1200">0</span>
-                    <span class="stat-label">Happy Customers</span>
+                    <span id="statCustomers" class="stat-number" data-count="0">0</span>
+                    <span class="stat-label">Customers Served</span>
                 </div>
             </div>
         </div>
@@ -94,7 +94,7 @@
         <div class="container">
             <div class="donate-wrapper">
                 <div class="donate-info">
-                    <span class="section-tag">Seller Panel</span>
+                    <span class="section-tag">Admin Panel</span>
                     <h2 class="section-title">Add New Product</h2>
                     <p class="donate-description">
                         Upload your recycled creations with photos, pricing, and cloth details. 
@@ -156,8 +156,8 @@
                             <textarea id="productDetails" name="details" rows="3" placeholder="Size, lining, pockets, care instructions, and the story behind the cloth"></textarea>
                         </div>
                         <div class="form-group">
-                            <label for="productImage">Product Image</label>
-                            <input type="file" id="productImage" name="image" accept="image/*" required>
+                            <label for="productImages">Product Images (you can select multiple)</label>
+                            <input type="file" id="productImages" name="images" accept="image/*" multiple required>
                         </div>
                         <button type="submit" class="btn btn-primary btn-full">
                             <span>Add Product</span>
@@ -317,29 +317,29 @@
     <section id="impact" class="impact">
         <div class="container">
             <div class="section-header light">
-                <span class="section-tag">Our Impact</span>
-                <h2 class="section-title">Together We're Making A Difference</h2>
+                <span class="section-tag">Live Impact</span>
+                <h2 class="section-title">Your Actions Create Change</h2>
             </div>
             <div class="impact-grid">
                 <div class="impact-card">
-                    <div class="impact-number">500<span>kg</span></div>
-                    <div class="impact-label">Textile Waste Saved</div>
-                    <div class="impact-bar"><div class="impact-fill" style="--fill: 75%"></div></div>
+                    <div class="impact-number"><span id="impactDonations">0</span></div>
+                    <div class="impact-label">Donation Requests</div>
+                    <div class="impact-bar"><div class="impact-fill" style="--fill: 0%"></div></div>
                 </div>
                 <div class="impact-card">
-                    <div class="impact-number">120<span>+</span></div>
-                    <div class="impact-label">Local Artisans Employed</div>
-                    <div class="impact-bar"><div class="impact-fill" style="--fill: 60%"></div></div>
+                    <div class="impact-number"><span id="impactProducts">0</span></div>
+                    <div class="impact-label">Products Made</div>
+                    <div class="impact-bar"><div class="impact-fill" style="--fill: 0%"></div></div>
                 </div>
                 <div class="impact-card">
-                    <div class="impact-number">50<span>%</span></div>
-                    <div class="impact-label">Carbon Footprint Reduced</div>
-                    <div class="impact-bar"><div class="impact-fill" style="--fill: 50%"></div></div>
+                    <div class="impact-number"><span id="impactCustomers">0</span></div>
+                    <div class="impact-label">Customers Served</div>
+                    <div class="impact-bar"><div class="impact-fill" style="--fill: 0%"></div></div>
                 </div>
                 <div class="impact-card">
-                    <div class="impact-number">15<span>+</span></div>
-                    <div class="impact-label">Communities Served</div>
-                    <div class="impact-bar"><div class="impact-fill" style="--fill: 85%"></div></div>
+                    <div class="impact-number" id="impactWasteKg">0<span>kg</span></div>
+                    <div class="impact-label">Estimated Textile Saved</div>
+                    <div class="impact-bar"><div class="impact-fill" style="--fill: 0%"></div></div>
                 </div>
             </div>
         </div>
@@ -513,8 +513,28 @@
                 <span id="cartTotal">₹0</span>
             </div>
             <div class="form-group" style="margin:0.75rem 0;">
-                <label style="font-size:0.85rem;color:#6b6b65;display:block;margin-bottom:0.25rem;">Payment method</label>
-                <p style="font-size:0.9rem;color:#1a1a18;margin:0;">Cash on Delivery only</p>
+                <label style="font-size:0.85rem;color:#6b6b65;display:block;margin-bottom:0.25rem;">Payment options</label>
+                <div style="display:flex;flex-direction:column;gap:4px;font-size:0.9rem;color:#1a1a18;margin-bottom:0.25rem;">
+                    <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                        <input type="radio" name="paymentMethod" value="cod" id="payCod">
+                        <span>Cash on Delivery</span>
+                    </label>
+                    <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                        <input type="radio" name="paymentMethod" value="upi" id="payUpi">
+                        <span>UPI (scan QR and pay)</span>
+                    </label>
+                </div>
+                <div class="upi-box">
+                    <div class="upi-text">
+                        <strong style="font-size:0.85rem;">or Pay via UPI</strong>
+                        <span style="font-size:0.8rem;color:#6b6b65;">Scan &amp; pay to: <span id="upiId">your-upi-id@bank</span></span>
+                    </div>
+                    <div class="upi-qr">
+                        <button type="button" id="upiQrButton" class="upi-qr-btn" aria-label="View UPI QR code">
+                            <img src="images/upi-qr.jpeg" alt="UPI QR Code" />
+                        </button>
+                    </div>
+                </div>
             </div>
             <button class="btn btn-primary btn-full" id="checkoutButton">Checkout</button>
         </div>
@@ -544,7 +564,7 @@
                     <label for="authRole">I am a</label>
                     <select id="authRole">
                         <option value="customer">Customer</option>
-                        <option value="seller">Seller</option>
+                        <option value="seller">Admin</option>
                     </select>
                 </div>
                 <div class="form-group" id="authNameGroup" style="display:none;">
@@ -569,9 +589,22 @@
         </div>
     </div>
 
+    <div class="modal" id="upiQrModal">
+        <div class="modal-content upi-modal">
+            <button class="modal-close" id="upiQrClose">×</button>
+            <h3>Scan to Pay via UPI</h3>
+            <div style="margin:1rem 0;">
+                <img src="images/upi-qr.jpeg" alt="UPI QR Code" class="upi-qr-large" />
+            </div>
+            <p style="font-size:0.95rem;color:#6b6b65;">
+                UPI ID: <strong id="upiIdModal">your-upi-id@bank</strong>
+            </p>
+        </div>
+    </div>
+
     <div class="cart-sidebar" id="notificationsSidebar">
         <div class="cart-header">
-            <h3>Seller Notifications</h3>
+            <h3>Admin Notifications</h3>
             <button class="cart-close" id="notificationsClose">×</button>
         </div>
         <div class="cart-items" id="notificationsList">

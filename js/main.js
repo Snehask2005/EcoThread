@@ -14,6 +14,7 @@ document.addEventListener('DOMContentLoaded', function() {
     initAuth();
     initNotifications();
     loadProducts();
+    loadStats();
     initCart();
     initForms();
     initDatePicker();
@@ -50,7 +51,9 @@ function initNavigation() {
 
 // ===== Scroll Effects =====
 function initScrollEffects() {
-    const elements = document.querySelectorAll('.about-card, .product-card, .testimonial-card, .impact-card');
+    const elements = document.querySelectorAll(
+        '.about-card, .product-card, .testimonial-card, .impact-card, .donate-wrapper, .donate-form-container, .section-header, .contact-wrapper'
+    );
     if (!elements.length) return;
 
     const observer = new IntersectionObserver((entries, obs) => {
@@ -141,6 +144,12 @@ function initCart() {
     const cartSidebar = document.getElementById('cartSidebar');
     const cartClose = document.getElementById('cartClose');
     const cartOverlay = document.getElementById('cartOverlay');
+    const payCod = document.getElementById('payCod');
+    const payUpi = document.getElementById('payUpi');
+    const upiBox = document.querySelector('.upi-box');
+    const upiQrButton = document.getElementById('upiQrButton');
+    const upiQrModal = document.getElementById('upiQrModal');
+    const upiQrClose = document.getElementById('upiQrClose');
 
     if (!floatingCart || !cartSidebar || !cartClose || !cartOverlay) return;
 
@@ -162,6 +171,45 @@ function initCart() {
     const checkoutButton = document.getElementById('checkoutButton');
     if (checkoutButton) {
         checkoutButton.addEventListener('click', handleCheckout);
+    }
+
+    const handlePaymentToggle = () => {
+        if (!upiBox) return;
+        if (payUpi && payUpi.checked) {
+            upiBox.classList.add('visible');
+        } else {
+            upiBox.classList.remove('visible');
+        }
+    };
+
+    if (payCod) payCod.addEventListener('change', handlePaymentToggle);
+    if (payUpi) payUpi.addEventListener('change', handlePaymentToggle);
+    handlePaymentToggle();
+
+    // Enlarged UPI QR modal
+    if (upiQrButton && upiQrModal) {
+        upiQrButton.addEventListener('click', () => {
+            upiQrModal.classList.add('open');
+            document.body.style.overflow = 'hidden';
+        });
+        if (upiQrClose) {
+            upiQrClose.addEventListener('click', () => {
+                upiQrModal.classList.remove('open');
+                document.body.style.overflow = '';
+            });
+        }
+        upiQrModal.addEventListener('click', (e) => {
+            if (e.target.id === 'upiQrModal') {
+                upiQrModal.classList.remove('open');
+                document.body.style.overflow = '';
+            }
+        });
+        // Keep UPI ID text in modal in sync
+        const upiIdSpan = document.getElementById('upiId');
+        const upiIdModal = document.getElementById('upiIdModal');
+        if (upiIdSpan && upiIdModal) {
+            upiIdModal.textContent = upiIdSpan.textContent;
+        }
     }
 
     loadCart();
@@ -287,10 +335,44 @@ function initForms() {
     const contactForm = document.getElementById('contactForm');
 
     if (donateForm) {
-        donateForm.addEventListener('submit', (e) => {
+        donateForm.addEventListener('submit', async (e) => {
             e.preventDefault();
-            showModal('Donation Scheduled!', 'Thank you for your generosity! Our team will contact you to confirm the pickup details.');
-            donateForm.reset();
+            const formData = new FormData(donateForm);
+            const payload = {
+                name: formData.get('name'),
+                phone: formData.get('phone'),
+                email: formData.get('email'),
+                address: formData.get('address'),
+                clothType: formData.get('clothType'),
+                quantity: formData.get('quantity'),
+                pickupDate: formData.get('pickupDate')
+            };
+            try {
+                const data = await apiFetch('/api/donations', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const tracker = data.tracker || {};
+                const message = `
+                    <strong>Donation ID:</strong> #${data.donationId}<br><br>
+                    <strong>Tracker:</strong>
+                    <ul style="margin-top:0.5rem;padding-left:1.2rem;list-style:disc;text-align:left;">
+                        <li>Donation request <strong>received</strong>.</li>
+                        <li>Pickup scheduled on <strong>${tracker.pickupDate || payload.pickupDate}</strong>.</li>
+                        <li>Collector based at <strong>${tracker.collectorLocation || 'EcoThread Collection Center'}</strong>.</li>
+                        <li>Estimated collection within <strong>${tracker.etaDays || 3} day(s)</strong>.</li>
+                    </ul>
+                    <p style="margin-top:0.5rem;font-size:0.9rem;color:#6b6b65;">
+                        You will also receive these details by email (if a valid email was provided).
+                    </p>
+                `;
+                showModal('Donation Scheduled!', message);
+                donateForm.reset();
+                loadStats();
+            } catch (err) {
+                showNotification(err.message || 'Failed to submit donation request');
+            }
         });
     }
 
@@ -459,7 +541,7 @@ function initAuth() {
         if (currentUser) {
             if (navUser) {
                 navUser.style.display = 'inline-flex';
-                navUser.textContent = `${currentUser.role === 'seller' ? 'Seller' : 'Hi'}, ${currentUser.name}`;
+                navUser.textContent = `${currentUser.role === 'seller' ? 'Admin' : 'Hi'}, ${currentUser.name}`;
             }
             if (openAuthBtn) {
                 openAuthBtn.textContent = 'Logout';
@@ -629,6 +711,55 @@ async function loadProducts() {
     }
 }
 
+async function loadStats() {
+    try {
+        const data = await apiFetch('/api/stats');
+        const donations = data.donationsCount || 0;
+        const products = data.productsCount || 0;
+        const customers = data.customersCount || 0;
+
+        const statDonations = document.getElementById('statDonations');
+        const statProducts = document.getElementById('statProducts');
+        const statCustomers = document.getElementById('statCustomers');
+
+        if (statDonations) statDonations.setAttribute('data-count', String(donations));
+        if (statProducts) statProducts.setAttribute('data-count', String(products));
+        if (statCustomers) statCustomers.setAttribute('data-count', String(customers));
+
+        const impactDonations = document.getElementById('impactDonations');
+        const impactProducts = document.getElementById('impactProducts');
+        const impactCustomers = document.getElementById('impactCustomers');
+        const impactWasteKg = document.getElementById('impactWasteKg');
+        const fills = document.querySelectorAll('.impact-fill');
+
+        if (impactDonations) impactDonations.textContent = String(donations);
+        if (impactProducts) impactProducts.textContent = String(products);
+        if (impactCustomers) impactCustomers.textContent = String(customers);
+
+        const estimatedKg = donations * 2; // simple approximation
+        if (impactWasteKg) {
+            const span = impactWasteKg.querySelector('span');
+            impactWasteKg.innerHTML = `${estimatedKg}<span>kg</span>`;
+        }
+
+        const max = Math.max(donations, products, customers, estimatedKg, 1);
+        fills.forEach((el, idx) => {
+            let value = 0;
+            if (idx === 0) value = donations;
+            else if (idx === 1) value = products;
+            else if (idx === 2) value = customers;
+            else if (idx === 3) value = estimatedKg;
+            const percent = Math.min(100, (value / max) * 100);
+            el.style.setProperty('--fill', `${percent}%`);
+        });
+
+        // Trigger counter animation now that real numbers are set
+        initCounterAnimation();
+    } catch (err) {
+        console.warn('Failed to load stats', err);
+    }
+}
+
 function renderProducts(products) {
     const grid = document.querySelector('.products-grid');
     if (!grid) return;
@@ -642,8 +773,21 @@ function renderProducts(products) {
         const category = p.category || 'accessories';
         const displayCategory = p.category || 'Accessory';
         const price = typeof p.price === 'number' ? p.price : parseInt(p.price, 10) || 0;
-        const imageHtml = p.image_url
-            ? `<img src="${p.image_url}" alt="${p.name}" class="product-img-real">`
+        const timesSold = typeof p.times_sold === 'number' ? p.times_sold : parseInt(p.times_sold || '0', 10) || 0;
+        const images = [];
+        if (p.image_url) images.push(p.image_url);
+        if (p.all_images) {
+            const extra = String(p.all_images)
+                .split('|')
+                .map(s => s.trim())
+                .filter(Boolean);
+            extra.forEach((src) => {
+                if (!images.includes(src)) images.push(src);
+            });
+        }
+        const firstImage = images[0] || null;
+        const imageHtml = firstImage
+            ? `<img src="${firstImage}" alt="${p.name}" class="product-img-real">`
             : `
                 <div class="product-placeholder" style="background: linear-gradient(135deg, #c4a77d 0%, #8b7355 100%);">
                     <span>👜</span>
@@ -652,11 +796,10 @@ function renderProducts(products) {
 
         return `
             <div class="product-card" data-category="${category}" data-id="${p.id}">
-                <div class="product-image">
+                <div class="product-image" data-images='${JSON.stringify(images)}'>
                     ${imageHtml}
-                    <div class="product-overlay">
-                        <button class="btn-quick-view">Quick View</button>
-                    </div>
+                    <div class="product-overlay"></div>
+                    ${images.length > 1 ? '<button type="button" class="product-image-arrow">➜</button>' : ''}
                     <button class="btn-wishlist" type="button" title="Add to wishlist">♡</button>
                 </div>
                 <div class="product-info">
@@ -664,8 +807,14 @@ function renderProducts(products) {
                     <h4 class="product-name">${p.name}</h4>
                     <p class="product-desc">${p.description || ''}</p>
                     <div class="product-footer">
-                        <span class="product-price">₹${price}</span>
-                        <button class="btn-add-cart">Add to Cart</button>
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;">
+                            <span class="product-price">₹${price}</span>
+                            <button class="btn-add-cart">Add to Cart</button>
+                        </div>
+                        <div style="margin-top:0.4rem;display:flex;justify-content:space-between;align-items:center;font-size:0.8rem;color:#6b6b65;">
+                            <span>Bought by ${timesSold} ${timesSold === 1 ? 'person' : 'people'}</span>
+                            <button class="btn-review" type="button" style="background:none;border:none;color:#2d5016;cursor:pointer;padding:0;">Reviews</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -681,6 +830,20 @@ function bindProductActions() {
         const productId = card.getAttribute('data-id');
         const addCartBtn = card.querySelector('.btn-add-cart');
         const wishlistBtn = card.querySelector('.btn-wishlist');
+        const reviewBtn = card.querySelector('.btn-review');
+        const nameEl = card.querySelector('.product-name');
+        const productName = nameEl ? nameEl.textContent : 'Product';
+        const imageWrapper = card.querySelector('.product-image');
+        const mainImg = imageWrapper ? imageWrapper.querySelector('.product-img-real') : null;
+        const arrowBtn = card.querySelector('.product-image-arrow');
+        let images = [];
+        try {
+            images = imageWrapper && imageWrapper.dataset.images
+                ? JSON.parse(imageWrapper.dataset.images)
+                : [];
+        } catch {
+            images = [];
+        }
 
         if (addCartBtn) {
             addCartBtn.addEventListener('click', async () => {
@@ -698,6 +861,25 @@ function bindProductActions() {
             wishlistBtn.addEventListener('click', () => {
                 toggleWishlist(parseInt(productId, 10), wishlistBtn);
             });
+        }
+
+        if (reviewBtn) {
+            reviewBtn.addEventListener('click', () => {
+                openReviewModal(parseInt(productId, 10), productName);
+            });
+        }
+
+        if (imageWrapper && mainImg && arrowBtn && images.length > 1) {
+            let currentIndex = 0;
+
+            const goNext = (event) => {
+                event.stopPropagation();
+                event.preventDefault();
+                currentIndex = (currentIndex + 1) % images.length;
+                mainImg.src = images[currentIndex];
+            };
+
+            arrowBtn.addEventListener('click', goNext);
         }
     });
 }
@@ -745,10 +927,16 @@ async function handleCheckout() {
         return;
     }
     try {
+        const selected = document.querySelector('input[name="paymentMethod"]:checked');
+        if (!selected) {
+            showNotification('Please choose a payment method before checkout.');
+            return;
+        }
+        const paymentMethod = selected.value;
         const data = await apiFetch('/api/checkout', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ paymentMethod: 'cod' })
+            body: JSON.stringify({ paymentMethod })
         });
         showBill(data);
         await loadCart();
@@ -763,7 +951,7 @@ function showBill(data) {
         return;
     }
     const methodLabel =
-        'Cash on Delivery';
+        data.paymentMethod === 'upi' ? 'UPI (QR Payment)' : 'Cash on Delivery';
 
     const itemsHtml = data.items
         .map(
@@ -782,6 +970,87 @@ function showBill(data) {
         </ul>
     `;
     showModal('Order Bill', message);
+}
+
+// ===== Reviews =====
+async function openReviewModal(productId, productName) {
+    try {
+        const data = await apiFetch(`/api/products/${productId}/reviews`);
+        const reviews = data.reviews || [];
+        const avg = data.averageRating || 0;
+        const count = data.count || 0;
+
+        const reviewsHtml =
+            reviews.length === 0
+                ? '<p style="font-size:0.9rem;color:#6b6b65;">No reviews yet. Be the first to review this product.</p>'
+                : `
+            <ul style="margin-top:0.5rem;padding-left:1.2rem;list-style:disc;">
+                ${reviews
+                    .map(
+                        (r) =>
+                            `<li style="margin-bottom:0.4rem;">
+                                <strong>${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</strong>
+                                <span style="font-size:0.8rem;color:#6b6b65;"> by ${r.customer_name || 'Customer'}</span><br>
+                                <span style="font-size:0.9rem;">${r.comment || ''}</span>
+                            </li>`
+                    )
+                    .join('')}
+            </ul>
+        `;
+
+        const header = `
+            <strong>${productName}</strong><br>
+            <span style="font-size:0.9rem;color:#6b6b65;">
+                Average rating: ${avg ? avg.toFixed(1) : 'N/A'} (${count} review${count === 1 ? '' : 's'})
+            </span><br><br>
+        `;
+
+        const canReview = currentUser && currentUser.role === 'customer';
+        const actions = canReview
+            ? `<button type="button" id="addReviewBtn" style="margin-top:0.75rem;padding:0.4rem 0.9rem;border-radius:999px;border:none;background:#2d5016;color:#fff;cursor:pointer;font-size:0.85rem;">
+                    Add / Edit My Review
+               </button>`
+            : '<p style="font-size:0.85rem;color:#6b6b65;margin-top:0.5rem;">Login as a customer to add a review.</p>';
+
+        showModal(`Reviews`, header + reviewsHtml + actions);
+
+        if (canReview) {
+            setTimeout(() => {
+                const btn = document.getElementById('addReviewBtn');
+                if (btn) {
+                    btn.onclick = () => promptAndSubmitReview(productId, productName);
+                }
+            }, 0);
+        }
+    } catch (err) {
+        showNotification(err.message || 'Failed to load reviews');
+    }
+}
+
+async function promptAndSubmitReview(productId, productName) {
+    if (!currentUser || currentUser.role !== 'customer') {
+        openAuthModal();
+        return;
+    }
+    const ratingStr = window.prompt(`Rate "${productName}" from 1 to 5 stars:`, '5');
+    if (ratingStr === null) return;
+    const rating = parseInt(ratingStr, 10);
+    if (Number.isNaN(rating) || rating < 1 || rating > 5) {
+        showNotification('Rating must be between 1 and 5');
+        return;
+    }
+    const comment = window.prompt('Write your review (optional):', '') || '';
+    try {
+        await apiFetch(`/api/products/${productId}/reviews`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ rating, comment })
+        });
+        showNotification('Review submitted');
+        openReviewModal(productId, productName);
+    } catch (err) {
+        showNotification(err.message || 'Failed to submit review');
+    }
 }
 
 // ===== Seller Notifications UI =====
